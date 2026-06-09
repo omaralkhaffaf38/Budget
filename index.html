@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Budget</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#f5f3ef;--card:#fff;--border:#e8e4dc;--border2:#f0ece4;--text:#1a1a1a;--muted:#aaa;--subtle:#ccc;--green:#2d7a4f;--red:#c0392b;--amber:#c07800}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;padding-bottom:70px}
+
+/* ── Layout ── */
+.app-header{position:sticky;top:0;z-index:90;background:var(--bg);border-bottom:1px solid var(--border2);padding:10px 16px;display:flex;align-items:center;gap:10px}
+.app-title{font-size:16px;font-weight:600;letter-spacing:-0.02em;flex:1}
+.balance-chip{font-family:'DM Mono',monospace;font-size:13px;font-weight:500;background:var(--card);border:1px solid var(--border);border-radius:99px;padding:4px 12px;cursor:pointer;transition:all .15s}
+.balance-chip:hover{border-color:#aaa}
+.saved-dot{width:6px;height:6px;border-radius:50%;background:var(--subtle);transition:background .4s;flex-shrink:0}
+.saved-dot.on{background:var(--green)}
+.page{max-width:700px;margin:0 auto;padding:1.25rem 1rem 2rem;display:none}
+.page.active{display:block}
+.bottom-nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--border2);display:flex;z-index:90}
+.nav-btn{flex:1;padding:10px 0 12px;border:none;background:transparent;font-family:inherit;font-size:12px;font-weight:500;color:var(--subtle);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;transition:color .15s}
+.nav-btn .icon{font-size:18px}
+.nav-btn.active{color:var(--text)}
+.section-gap{margin-bottom:1.1rem}
+
+/* ── Modal ── */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;display:flex;align-items:center;justify-content:center;padding:1rem;display:none}
+.modal-overlay.open{display:flex}
+.modal{background:var(--card);border-radius:18px;width:100%;max-width:420px;overflow:hidden}
+.modal-head{padding:1.25rem 1.25rem .75rem;border-bottom:1px solid var(--border2)}
+.modal-head h2{font-size:18px;font-weight:600;letter-spacing:-0.02em}
+.modal-head p{font-size:13px;color:var(--muted);margin-top:3px}
+.modal-body{padding:1.1rem 1.25rem}
+.modal-foot{padding:.75rem 1.25rem 1.25rem;display:flex;gap:8px}
+.step{display:none}.step.active{display:block}
+.step-label{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin-bottom:10px}
+.opt-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.opt-tile{border:1.5px solid var(--border);border-radius:12px;padding:12px;cursor:pointer;transition:all .18s;text-align:center}
+.opt-tile:hover{border-color:var(--text);background:#faf9f7}
+.opt-tile.sel{border-color:var(--text);background:#f5f3ef}
+.opt-tile .ot-icon{font-size:22px;margin-bottom:4px}
+.opt-tile .ot-label{font-size:13px;font-weight:500}
+.opt-tile .ot-sub{font-size:11px;color:var(--muted);margin-top:2px}
+.progress-dots{display:flex;gap:5px;justify-content:center;margin-bottom:12px}
+.pdot{width:6px;height:6px;border-radius:50%;background:var(--border);transition:background .2s}
+.pdot.on{background:var(--text)}
+
+/* ── Fields ── */
+.field{display:flex;flex-direction:column;gap:4px;margin-bottom:8px}
+.field label{font-size:11px;color:var(--subtle);text-transform:uppercase;letter-spacing:.05em}
+.field input,.field select{font-family:inherit;font-size:13px;padding:8px 11px;border:1.5px solid var(--border2);border-radius:10px;background:#faf9f7;color:var(--text);outline:none;transition:border-color .15s;width:100%}
+.field input:focus,.field select:focus{border-color:#c8c0b0;background:var(--card)}
+.inp-row{display:grid;gap:8px}
+.g2{grid-template-columns:1fr 1fr}
+.g3{grid-template-columns:2fr 1fr 1fr}
+.g4{grid-template-columns:2fr 1fr 1fr 1fr}
+
+/* ── Buttons ── */
+.btn{font-family:inherit;font-size:13px;font-weight:500;padding:9px 16px;border-radius:10px;border:none;cursor:pointer;transition:opacity .15s}
+.btn:hover{opacity:.82}
+.btn-dark{background:var(--text);color:#fff}
+.btn-light{background:var(--border2);color:var(--text)}
+.btn-ghost{background:transparent;border:1.5px solid var(--border);color:var(--muted)}
+.btn-ghost:hover{border-color:#aaa;color:var(--text)}
+.btn-full{width:100%}
+.btn-sm{font-size:12px;padding:6px 12px;border-radius:8px}
+
+/* ── Stat strip ── */
+.stat-strip{display:grid;gap:9px;margin-bottom:1.1rem}
+.s3{grid-template-columns:repeat(3,1fr)}
+.s2{grid-template-columns:1fr 1fr}
+.stat-card{background:var(--card);border-radius:13px;padding:.8rem 1rem;border:1px solid var(--border)}
+.stat-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px}
+.stat-val{font-family:'DM Mono',monospace;font-size:20px;font-weight:500;line-height:1.1}
+.stat-val.red{color:var(--red)}.stat-val.green{color:var(--green)}.stat-val.amber{color:var(--amber)}
+.stat-sub{font-size:11px;color:var(--subtle);margin-top:3px}
+.stat-delta{font-size:11px;margin-top:3px;font-weight:500}
+.delta-up{color:var(--red)}.delta-dn{color:var(--green)}.delta-eq{color:var(--subtle)}
+
+/* ── Period picker ── */
+.period-row{display:flex;gap:5px;margin-bottom:1.1rem}
+.period-btn{flex:1;padding:7px 4px;border:1px solid var(--border);border-radius:9px;background:var(--card);font-family:inherit;font-size:12px;font-weight:500;color:var(--muted);cursor:pointer;transition:all .15s;text-align:center}
+.period-btn.active{background:var(--text);color:#fff;border-color:var(--text)}
+
+/* ── Charts ── */
+.chart-card{background:var(--card);border-radius:14px;border:1px solid var(--border);padding:1rem;margin-bottom:1.1rem;overflow:hidden}
+.chart-title{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin-bottom:.75rem}
+.chart-wrap{width:100%;overflow:hidden}
+.chart-wrap svg{width:100%;display:block}
+.charts-row{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:1.1rem}
+
+/* ── Table ── */
+.table-card{background:var(--card);border-radius:14px;border:1px solid var(--border);overflow:hidden;margin-bottom:1.1rem}
+.table-head{display:flex;align-items:center;justify-content:space-between;padding:10px 13px 7px;border-bottom:1px solid var(--border2)}
+.table-title{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+.filter-row{display:flex;gap:4px}
+.filter-btn{font-size:11px;padding:3px 9px;border:1px solid var(--border);border-radius:99px;background:transparent;font-family:inherit;color:var(--subtle);cursor:pointer;transition:all .15s}
+.filter-btn.active{background:var(--text);color:#fff;border-color:var(--text)}
+.comp-table{width:100%;border-collapse:collapse}
+.comp-table th{font-size:11px;font-weight:500;color:var(--subtle);text-align:left;padding:7px 13px;border-bottom:1px solid var(--border2);white-space:nowrap}
+.comp-table th:not(:first-child){text-align:right}
+.comp-table td{font-size:12px;padding:8px 13px;border-bottom:1px solid var(--border2);vertical-align:middle}
+.comp-table td:not(:first-child){font-family:'DM Mono',monospace;font-size:12px;text-align:right}
+.comp-table tr:last-child td{border-bottom:none}
+.comp-table .cat-pill{display:inline-flex;align-items:center;gap:6px}
+.comp-table .c-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+
+/* ── Tx list ── */
+.tx-row{display:flex;align-items:center;gap:9px;padding:9px 13px;border-bottom:1px solid var(--border2);transition:background .12s}
+.tx-row:last-child{border-bottom:none}
+.tx-row:hover{background:#faf9f7}
+.tx-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.tx-info{flex:1;min-width:0}
+.tx-desc{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx-meta{font-size:11px;color:var(--subtle);margin-top:1px}
+.tx-amt{font-family:'DM Mono',monospace;font-size:13px;font-weight:500;flex-shrink:0}
+.tx-del{font-size:12px;color:#e0dbd2;cursor:pointer;border:none;background:transparent;padding:0 3px;margin-left:2px;transition:color .15s}
+.tx-del:hover{color:var(--red)}
+.list-empty{padding:1.5rem;text-align:center;font-size:13px;color:var(--subtle)}
+
+/* ── Add tx card ── */
+.add-card{background:var(--card);border-radius:14px;border:1px solid var(--border);padding:1rem 1.1rem;margin-bottom:1.1rem}
+.add-title{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin-bottom:9px}
+.add-toggle{display:flex;align-items:center;justify-content:space-between;cursor:pointer;padding:1rem 1.1rem;background:var(--card);border-radius:14px;border:1px solid var(--border);margin-bottom:1.1rem;transition:background .15s}
+.add-toggle:hover{background:#faf9f7}
+.add-toggle-label{font-size:13px;font-weight:500}
+.add-toggle-icon{font-size:16px;color:var(--muted);transition:transform .2s}
+.add-toggle-icon.open{transform:rotate(45deg)}
+.add-body{display:none}
+.add-body.open{display:block}
+
+/* ── Budget page ── */
+.wallet-card{background:var(--text);color:#fff;border-radius:16px;padding:1.25rem 1.4rem;margin-bottom:1.1rem;display:flex;align-items:center}
+.wallet-info{flex:1}
+.wallet-label{font-size:11px;opacity:.5;text-transform:uppercase;letter-spacing:.07em;margin-bottom:4px}
+.wallet-val{font-family:'DM Mono',monospace;font-size:32px;font-weight:500;letter-spacing:-0.03em}
+.wallet-sub{font-size:11px;opacity:.45;margin-top:4px}
+
+.recurring-card{background:var(--card);border-radius:14px;border:1px solid var(--border);overflow:hidden;margin-bottom:1.1rem}
+.rc-head{display:flex;align-items:center;gap:10px;padding:11px 14px;cursor:pointer;transition:background .15s}
+.rc-head:hover{background:#faf9f7}
+.rc-title{font-size:13px;font-weight:500;flex:1}
+.rc-badge{font-size:11px;color:var(--green);font-weight:500}
+.rc-badge.off{color:var(--subtle)}
+.rc-toggle{width:34px;height:20px;border-radius:99px;background:var(--border2);position:relative;cursor:pointer;border:none;transition:background .2s;flex-shrink:0}
+.rc-toggle.on{background:var(--green)}
+.rc-toggle::after{content:'';position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.rc-toggle.on::after{transform:translateX(14px)}
+.rc-body{padding:0 14px 13px;display:none;border-top:1px solid var(--border2)}
+.rc-body.open{display:block;padding-top:12px}
+.freq-row{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:10px}
+.freq-btn{padding:8px 5px;border:1.5px solid var(--border);border-radius:10px;background:transparent;font-family:inherit;font-size:12px;font-weight:500;color:var(--muted);cursor:pointer;text-align:center;transition:all .15s}
+.freq-btn.active{border-color:var(--text);background:var(--text);color:#fff}
+
+/* ── Category accordion ── */
+.cat-section{background:var(--card);border-radius:14px;border:1px solid var(--border);overflow:hidden;margin-bottom:8px}
+.cat-head{display:flex;align-items:center;gap:9px;padding:11px 13px;cursor:pointer;transition:background .15s;user-select:none}
+.cat-head:hover{background:#faf9f7}
+.cat-color-btn{width:10px;height:10px;border-radius:50%;flex-shrink:0;border:none;cursor:pointer;transition:transform .15s;padding:0}
+.cat-color-btn:hover{transform:scale(1.5)}
+.cat-name-wrap{flex:1;display:flex;align-items:center;gap:6px;min-width:0}
+.cat-name-in{font-size:13px;font-weight:500;background:transparent;border:none;outline:none;color:var(--text);flex:1;min-width:0;cursor:text}
+.cat-name-in:focus{border-bottom:1px dashed var(--border)}
+.cat-budget-total{font-family:'DM Mono',monospace;font-size:12px;color:var(--subtle);white-space:nowrap}
+.cat-del{font-size:12px;color:#e0dbd2;border:none;background:transparent;cursor:pointer;padding:0 3px;transition:color .15s;flex-shrink:0}
+.cat-del:hover{color:var(--red)}
+.cat-chevron{font-size:11px;color:var(--subtle);transition:transform .2s;flex-shrink:0}
+.cat-chevron.open{transform:rotate(180deg)}
+.cat-body{display:none;border-top:1px solid var(--border2)}
+.cat-body.open{display:block}
+.sub-row{display:flex;align-items:center;gap:8px;padding:8px 13px 8px 29px;border-bottom:1px solid var(--border2)}
+.sub-row:last-of-type{border-bottom:none}
+.sub-name-in{font-size:13px;background:transparent;border:none;outline:none;color:var(--text);flex:1;min-width:0;cursor:text}
+.sub-name-in:focus{border-bottom:1px dashed var(--border)}
+.sub-budget-in{font-family:'DM Mono',monospace;font-size:12px;width:64px;text-align:right;background:#faf9f7;border:1.5px solid transparent;border-radius:7px;padding:3px 7px;color:var(--muted);outline:none;transition:border-color .15s}
+.sub-budget-in:focus{border-color:#c8c0b0;background:var(--card);color:var(--text)}
+.sub-del{font-size:11px;color:#e0dbd2;border:none;background:transparent;cursor:pointer;padding:0 3px;transition:color .15s;flex-shrink:0}
+.sub-del:hover{color:var(--red)}
+.add-sub-btn{display:flex;align-items:center;gap:5px;padding:8px 13px 8px 29px;font-size:12px;color:var(--subtle);cursor:pointer;border:none;background:transparent;width:100%;transition:color .15s;font-family:inherit}
+.add-sub-btn:hover{color:var(--text)}
+.add-cat-btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:11px;border:1.5px dashed #d8d4cc;border-radius:14px;background:transparent;font-size:13px;color:var(--subtle);cursor:pointer;transition:all .15s;font-family:inherit}
+.add-cat-btn:hover{border-color:#aaa;color:var(--text);background:var(--card)}
+.info-note{font-size:12px;color:var(--subtle);line-height:1.7;padding:0 2px;margin-top:.5rem}
+
+/* ── Rollover banner ── */
+.rollover-banner{background:#f0faf4;border:1px solid #b8e6cc;border-radius:11px;padding:8px 13px;margin-bottom:1rem;font-size:12px;color:var(--green);display:none}
+.rollover-banner.show{display:block}
+
+/* ── Toast ── */
+.toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--text);color:#fff;font-size:13px;padding:9px 18px;border-radius:99px;opacity:0;transition:all .3s;z-index:300;pointer-events:none;white-space:nowrap}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- Header -->
+<header class="app-header">
+  <span class="app-title">My Budget</span>
+  <span class="balance-chip" onclick="showAddMoney()" title="Click to add money">💰 £<span id="header-balance">0</span></span>
+  <div class="saved-dot" id="saved-dot" title="Saved"></div>
+</header>
+
+<!-- ══ Setup Modal ══ -->
+<div class="modal-overlay" id="setup-modal">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>Welcome 👋</h2>
+      <p>Let's set up your budget quickly</p>
+    </div>
+    <div class="modal-body">
+      <div class="progress-dots"><div class="pdot on" id="pd0"></div><div class="pdot" id="pd1"></div><div class="pdot" id="pd2"></div></div>
+
+      <div class="step active" id="mstep-0">
+        <div class="step-label">Step 1 — Your balance</div>
+        <div class="field"><label>How much do you have right now? (£)</label><input id="setup-balance" type="number" min="0" step="0.01" placeholder="e.g. 50" /></div>
+        <div class="field"><label>Monthly allowance amount (£)</label><input id="setup-monthly" type="number" min="0" step="1" placeholder="e.g. 150" /></div>
+      </div>
+
+      <div class="step" id="mstep-1">
+        <div class="step-label">Step 2 — Recurring budget</div>
+        <p style="font-size:13px;color:var(--muted);margin-bottom:10px">Should your allowance be added automatically?</p>
+        <div class="opt-grid">
+          <div class="opt-tile sel" onclick="selectRecur('monthly')" id="rt-monthly"><div class="ot-icon">📅</div><div class="ot-label">Monthly</div><div class="ot-sub">1st of each month</div></div>
+          <div class="opt-tile" onclick="selectRecur('weekly')" id="rt-weekly"><div class="ot-icon">📆</div><div class="ot-label">Weekly</div><div class="ot-sub">Every 7 days</div></div>
+          <div class="opt-tile" onclick="selectRecur('custom')" id="rt-custom"><div class="ot-icon">⚙️</div><div class="ot-label">Custom</div><div class="ot-sub">Set your own days</div></div>
+          <div class="opt-tile" onclick="selectRecur('none')" id="rt-none"><div class="ot-icon">✋</div><div class="ot-label">Manual</div><div class="ot-sub">I'll add it myself</div></div>
+        </div>
+        <div id="custom-days-wrap" style="display:none">
+          <div class="field"><label>Every how many days?</label><input id="setup-custom-days" type="number" min="1" max="365" placeholder="e.g. 14" /></div>
+        </div>
+      </div>
+
+      <div class="step" id="mstep-2">
+        <div class="step-label">Step 3 — Confirm</div>
+        <div id="setup-summary" style="font-size:13px;color:var(--muted);line-height:2"></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-light btn-sm" id="modal-back" onclick="modalBack()" style="display:none">Back</button>
+      <button class="btn btn-dark btn-full" id="modal-next" onclick="modalNext()">Next →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ Add money modal ══ -->
+<div class="modal-overlay" id="money-modal">
+  <div class="modal">
+    <div class="modal-head"><h2>Add money</h2><p>Top up your actual balance</p></div>
+    <div class="modal-body">
+      <div class="field"><label>Amount (£)</label><input id="add-money-amt" type="number" min="0.01" step="0.01" placeholder="0.00" /></div>
+      <div class="field"><label>Note (optional)</label><input id="add-money-note" type="text" placeholder="e.g. Monthly allowance" /></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-light btn-sm" onclick="closeModal('money-modal')">Cancel</button>
+      <button class="btn btn-dark btn-full" onclick="confirmAddMoney()">Add to balance</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ PAGE: DASHBOARD ══════════════ -->
+<div class="page active" id="page-dash">
+
+  <!-- Period picker -->
+  <div class="period-row">
+    <button class="period-btn" data-p="1M" onclick="setPeriod('1M')">1 Month</button>
+    <button class="period-btn" data-p="3M" onclick="setPeriod('3M')">3 Months</button>
+    <button class="period-btn" data-p="6M" onclick="setPeriod('6M')">6 Months</button>
+    <button class="period-btn" data-p="1Y" onclick="setPeriod('1Y')">1 Year</button>
+  </div>
+
+  <!-- Rollover banner -->
+  <div class="rollover-banner" id="rollover-banner"></div>
+
+  <!-- Summary strip -->
+  <div class="stat-strip s3" id="dash-stats"></div>
+
+  <!-- Bar chart -->
+  <div class="chart-card">
+    <div class="chart-title" id="bar-title">Spending over time</div>
+    <div class="chart-wrap" id="bar-chart"></div>
+  </div>
+
+  <!-- Donut + Comparison -->
+  <div class="charts-row">
+    <div class="chart-card" style="margin-bottom:0">
+      <div class="chart-title">By category</div>
+      <div id="donut-chart"></div>
+    </div>
+    <div class="chart-card" style="margin-bottom:0;overflow:auto">
+      <div class="chart-title">vs Last month</div>
+      <div id="comp-table"></div>
+    </div>
+  </div>
+
+  <!-- Spacer -->
+  <div style="height:.75rem"></div>
+
+  <!-- Add transaction toggle -->
+  <div class="add-toggle" onclick="toggleAddForm()" id="add-toggle">
+    <span class="add-toggle-label">+ Log spending</span>
+    <span class="add-toggle-icon" id="add-toggle-icon">+</span>
+  </div>
+  <div class="add-body" id="add-body">
+    <div class="add-card">
+      <div class="add-title">New transaction</div>
+      <div class="inp-row g4" style="margin-bottom:8px">
+        <div class="field"><label>Description</label><input id="in-desc" type="text" placeholder="e.g. Costa coffee" /></div>
+        <div class="field"><label>Amount £</label><input id="in-amt" type="number" min="0.01" step="0.01" placeholder="0.00" /></div>
+        <div class="field"><label>Date</label><input id="in-date" type="date" /></div>
+        <div class="field"><label>Category</label><select id="in-cat" onchange="updateSubSelect()"></select></div>
+      </div>
+      <div class="inp-row g2" style="margin-bottom:8px">
+        <div class="field"><label>Sub-item (optional)</label><select id="in-sub"></select></div>
+        <div></div>
+      </div>
+      <button class="btn btn-dark btn-full" onclick="addTx()">Add transaction</button>
+    </div>
+  </div>
+
+  <!-- Transaction list -->
+  <div class="table-card">
+    <div class="table-head">
+      <span class="table-title">Transactions</span>
+      <div class="filter-row">
+        <button class="filter-btn" data-f="today" onclick="setFilter('today')">Today</button>
+        <button class="filter-btn" data-f="week" onclick="setFilter('week')">Week</button>
+        <button class="filter-btn active" data-f="month" onclick="setFilter('month')">Month</button>
+        <button class="filter-btn" data-f="all" onclick="setFilter('all')">All</button>
+      </div>
+    </div>
+    <div id="tx-list"></div>
+  </div>
+</div>
+
+<!-- ══════════════ PAGE: BUDGET ══════════════ -->
+<div class="page" id="page-budget">
+
+  <!-- Wallet -->
+  <div class="wallet-card">
+    <div class="wallet-info">
+      <div class="wallet-label">Actual balance</div>
+      <div class="wallet-val">£<span id="wallet-display">0</span></div>
+      <div class="wallet-sub" id="wallet-sub">Tap the 💰 chip at the top to add money</div>
+    </div>
+  </div>
+
+  <!-- Recurring -->
+  <div class="recurring-card section-gap">
+    <div class="rc-head" onclick="toggleRecurring()">
+      <span style="font-size:18px">🔄</span>
+      <span class="rc-title">Recurring budget</span>
+      <span class="rc-badge" id="rc-badge">Off</span>
+      <button class="rc-toggle" id="rc-toggle" onclick="event.stopPropagation();toggleRecurring()"></button>
+    </div>
+    <div class="rc-body" id="rc-body">
+      <div class="field"><label>Amount added each period (£)</label><input id="rc-amount" type="number" min="1" step="1" placeholder="e.g. 200" onchange="saveRecurring()" /></div>
+      <div style="font-size:11px;color:var(--subtle);margin-bottom:8px;text-transform:uppercase;letter-spacing:.05em">Frequency</div>
+      <div class="freq-row">
+        <button class="freq-btn" data-fr="monthly" onclick="setFreq('monthly')">Monthly</button>
+        <button class="freq-btn" data-fr="weekly" onclick="setFreq('weekly')">Weekly</button>
+        <button class="freq-btn" data-fr="custom" onclick="setFreq('custom')">Custom</button>
+      </div>
+      <div id="rc-custom-wrap" style="display:none">
+        <div class="field"><label>Every how many days?</label><input id="rc-custom-days" type="number" min="1" max="365" placeholder="e.g. 14" onchange="saveRecurring()" /></div>
+      </div>
+      <div id="rc-next-label" style="font-size:12px;color:var(--green);margin-top:4px"></div>
+    </div>
+  </div>
+
+  <!-- Categories -->
+  <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin-bottom:8px;padding:0 2px">Budget categories</div>
+  <div id="cat-list"></div>
+  <button class="add-cat-btn section-gap" onclick="addCat()">+ add category</button>
+  <p class="info-note">Budget amounts are set per sub-item. Categories total automatically. Unspent money rolls over to the next month per category.</p>
+</div>
+
+<!-- Bottom nav -->
+<nav class="bottom-nav">
+  <button class="nav-btn active" id="nav-dash" onclick="showPage('dash')">
+    <span class="icon">📊</span>Dashboard
+  </button>
+  <button class="nav-btn" id="nav-budget" onclick="showPage('budget')">
+    <span class="icon">💰</span>Budget
+  </button>
+</nav>
+
+<script>
+// ══════════════════════════════════════════════════════
+// DATA & STORAGE
+// ══════════════════════════════════════════════════════
+const K = { cats:'mb_cats_v3', tx:'mb_tx_v3', months:'mb_months_v3', settings:'mb_settings_v3' };
+
+const DEFAULT_CATS = [
+  { id:1, name:"Food & drink", color:"#e67e22", items:[
+    {id:11,name:"Snacks & drinks",budget:15},{id:12,name:"Eating out / fast food",budget:10},{id:13,name:"Coffee & bubble tea",budget:8},{id:14,name:"Takeaway",budget:8}]},
+  { id:2, name:"Transport", color:"#16a085", items:[
+    {id:21,name:"Bus for going out",budget:15}]},
+  { id:3, name:"Phone", color:"#8e44ad", items:[
+    {id:31,name:"SIM plan",budget:10},{id:32,name:"Accessories",budget:4}]},
+  { id:4, name:"Clothes & shoes", color:"#2980b9", items:[
+    {id:41,name:"Clothes",budget:20},{id:42,name:"Shoes",budget:8},{id:43,name:"Accessories",budget:5}]},
+  { id:5, name:"Subscriptions", color:"#c0392b", items:[
+    {id:51,name:"Spotify",budget:6},{id:52,name:"Netflix / Disney+",budget:5},{id:53,name:"Gaming",budget:8}]},
+  { id:6, name:"Going out", color:"#27ae60", items:[
+    {id:61,name:"Cinema",budget:10},{id:62,name:"Activities",budget:8},{id:63,name:"Gifts",budget:6}]},
+  { id:7, name:"Hobbies", color:"#0097a7", items:[
+    {id:71,name:"Sports / gym",budget:10},{id:72,name:"Art / craft",budget:5},{id:73,name:"Games / books",budget:5}]},
+  { id:8, name:"Savings", color:"#4a6fa5", items:[
+    {id:81,name:"Monthly savings pot",budget:25}]},
+  { id:9, name:"Investments", color:"#2d7a4f", items:[
+    {id:91,name:"Halal investments",budget:20}]},
+];
+const DEFAULT_SETTINGS = {
+  setupDone:false, walletBalance:0,
+  recurringEnabled:false, recurringFreq:'monthly', recurringAmount:0, customDays:14,
+  lastRecurringDate:null
+};
+
+function ld(k,fb){try{const v=localStorage.getItem(k);return v?JSON.parse(v):fb}catch{return fb}}
+let categories  = ld(K.cats,  DEFAULT_CATS);
+let transactions= ld(K.tx,    []);
+let monthData   = ld(K.months,{});
+let settings    = {...DEFAULT_SETTINGS, ...ld(K.settings,{})};
+
+let nextCatId  = Math.max(100, ...categories.map(c=>c.id))+1;
+let nextItemId = Math.max(1000,...categories.flatMap(c=>c.items.map(i=>i.id)))+1;
+let nextTxId   = Math.max(1,   ...transactions.map(t=>t.id))+1;
+
+function saveAll(){
+  localStorage.setItem(K.cats,     JSON.stringify(categories));
+  localStorage.setItem(K.tx,       JSON.stringify(transactions));
+  localStorage.setItem(K.months,   JSON.stringify(monthData));
+  localStorage.setItem(K.settings, JSON.stringify(settings));
+  const d=document.getElementById('saved-dot');
+  if(d){d.classList.add('on');clearTimeout(saveAll._t);saveAll._t=setTimeout(()=>d.classList.remove('on'),1500);}
+}
+window.addEventListener('beforeunload', saveAll);
+
+// ══════════════════════════════════════════════════════
+// MONTH / ROLLOVER
+// ══════════════════════════════════════════════════════
+function mk(d){return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`}
+function prevMk(m){const[y,mo]=m.split('-').map(Number);return mk(new Date(y,mo-2,1))}
+
+function ensureMonth(m){
+  if(monthData[m]) return;
+  const prev=prevMk(m);
+  const budgets={};const rollovers={};
+  categories.forEach(cat=>{
+    const base=catBaseBudget(cat);
+    let ro=0;
+    if(monthData[prev]){
+      const prevBudget=monthData[prev].budgets[cat.id]??base;
+      const prevSpent=spentForCatInMonth(cat.id,prev);
+      ro=Math.max(0,prevBudget-prevSpent);
+    }
+    rollovers[cat.id]=ro; budgets[cat.id]=base+ro;
+  });
+  monthData[m]={budgets,rollovers};
+  saveAll();
+}
+
+function catBaseBudget(cat){return cat.items.reduce((a,i)=>a+i.budget,0)}
+function effectiveBudget(catId,month){
+  const cat=catById(catId); if(!cat)return 0;
+  return monthData[month]?.budgets[catId]??catBaseBudget(cat);
+}
+function rolloverForCat(catId,month){return monthData[month]?.rollovers[catId]??0}
+function spentForCatInMonth(catId,month){
+  return transactions.filter(t=>t.month===month&&t.catId===catId).reduce((a,t)=>a+t.amount,0);
+}
+function totalEffBudget(month){return categories.reduce((a,c)=>a+effectiveBudget(c.id,month),0)}
+function totalSpentInMonth(month){return transactions.filter(t=>t.month===month).reduce((a,t)=>a+t.amount,0)}
+function totalRollover(month){return categories.reduce((a,c)=>a+rolloverForCat(c.id,month),0)}
+
+// ══════════════════════════════════════════════════════
+// RECURRING CHECK
+// ══════════════════════════════════════════════════════
+function checkRecurring(){
+  if(!settings.recurringEnabled||!settings.recurringAmount) return;
+  const now=new Date(); const last=settings.lastRecurringDate?new Date(settings.lastRecurringDate):null;
+  let should=false;
+  if(!last){should=true}
+  else if(settings.recurringFreq==='monthly'){should=now.getMonth()!==last.getMonth()||now.getFullYear()!==last.getFullYear()}
+  else if(settings.recurringFreq==='weekly'){should=(now-last)/(864e5)>=7}
+  else if(settings.recurringFreq==='custom'){should=(now-last)/(864e5)>=settings.customDays}
+  if(should){
+    settings.walletBalance+=settings.recurringAmount;
+    settings.lastRecurringDate=now.toISOString();
+    saveAll();
+    toast(`+£${settings.recurringAmount} added to your balance 🎉`);
+  }
+}
+
+// ══════════════════════════════════════════════════════
+// UTILS
+// ══════════════════════════════════════════════════════
+const COLORS=["#e67e22","#16a085","#8e44ad","#2980b9","#c0392b","#d35400","#27ae60","#0097a7","#4a6fa5","#e91e8c","#795548","#607d8b","#2d7a4f","#888"];
+function esc(s){return(s||"").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;")}
+function fmt(n){return Number.isInteger(n)?String(n):n.toFixed(2)}
+function fmtDate(s){return new Date(s+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'})}
+function catById(id){return categories.find(c=>c.id===id)}
+function toast(msg){const t=document.getElementById('toast');if(!t)return;t.textContent=msg;t.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove('show'),2800)}
+
+// ══════════════════════════════════════════════════════
+// NAVIGATION
+// ══════════════════════════════════════════════════════
+function showPage(p){
+  document.querySelectorAll('.page').forEach(el=>el.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(el=>el.classList.remove('active'));
+  document.getElementById('page-'+p).classList.add('active');
+  document.getElementById('nav-'+p).classList.add('active');
+  if(p==='dash') renderDashboard();
+  else renderBudgetPage();
+}
+
+// ══════════════════════════════════════════════════════
+// CHARTS
+// ══════════════════════════════════════════════════════
+let chartPeriod='1M';
+
+function setPeriod(p){
+  chartPeriod=p;
+  document.querySelectorAll('.period-btn').forEach(b=>b.classList.toggle('active',b.dataset.p===p));
+  renderDashboard();
+}
+
+function getBarData(){
+  const now=new Date();
+  const result=[];
+  if(chartPeriod==='1M'){
+    const days=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
+    for(let d=1;d<=days;d++){
+      const ds=`${mk(now)}-${String(d).padStart(2,'0')}`;
+      const v=transactions.filter(t=>t.date===ds).reduce((a,t)=>a+t.amount,0);
+      result.push({label:d%5===0||d===1?String(d):'',value:v,hi:d===now.getDate()});
+    }
+    document.getElementById('bar-title').textContent='Daily spending — '+now.toLocaleDateString('en-GB',{month:'long',year:'numeric'});
+  }else{
+    const months={'3M':3,'6M':6,'1Y':12}[chartPeriod]||3;
+    for(let i=months-1;i>=0;i--){
+      const d=new Date(now.getFullYear(),now.getMonth()-i,1);
+      const m=mk(d);
+      const v=transactions.filter(t=>t.month===m).reduce((a,t)=>a+t.amount,0);
+      result.push({label:d.toLocaleDateString('en-GB',{month:'short'}),value:v,hi:i===0});
+    }
+    document.getElementById('bar-title').textContent=`Monthly spending — last ${chartPeriod}`;
+  }
+  return result;
+}
+
+function buildBarSVG(data){
+  const W=600,H=140,pL=32,pR=8,pT=10,pB=28;
+  const cW=W-pL-pR, cH=H-pT-pB;
+  const maxV=Math.max(...data.map(d=>d.value),1);
+  const barW=Math.max(4,cW/data.length*0.55);
+  const slot=cW/data.length;
+  let bars='',labels='',yLines='';
+  const ySteps=4;
+  for(let i=0;i<=ySteps;i++){
+    const y=pT+(i/ySteps)*cH;
+    const v=Math.round(maxV*(1-i/ySteps));
+    yLines+=`<line x1="${pL}" y1="${y.toFixed(1)}" x2="${W-pR}" y2="${y.toFixed(1)}" stroke="#f0ece4" stroke-width="1"/>`;
+    if(i<ySteps) yLines+=`<text x="${pL-4}" y="${(y+4).toFixed(1)}" text-anchor="end" font-size="8" fill="#bbb">£${v}</text>`;
+  }
+  data.forEach((d,i)=>{
+    const bH=Math.max(0,(d.value/maxV)*cH);
+    const x=pL+i*slot+slot/2-barW/2;
+    const y=pT+cH-bH;
+    bars+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(bH,0).toFixed(1)}" rx="3" fill="${d.hi?'#1a1a1a':'#c8c0b0'}"/>`;
+    if(d.label) labels+=`<text x="${(x+barW/2).toFixed(1)}" y="${H-8}" text-anchor="middle" font-size="9" fill="#bbb">${d.label}</text>`;
+  });
+  return`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${yLines}${bars}${labels}</svg>`;
+}
+
+function buildDonut(month){
+  const W=190,H=175,cx=88,cy=82,oR=68,iR=44;
+  const data=categories.map(c=>({value:spentForCatInMonth(c.id,month),color:c.color,name:c.name})).filter(d=>d.value>0);
+  const total=data.reduce((a,d)=>a+d.value,0);
+  if(total===0) return`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg"><circle cx="${cx}" cy="${cy}" r="${oR}" fill="#f0ece4"/><text x="${cx}" y="${cy+5}" text-anchor="middle" font-size="11" fill="#bbb">No data</text></svg>`;
+  let paths=''; let angle=-Math.PI/2;
+  data.forEach(d=>{
+    const sweep=(d.value/total)*2*Math.PI;
+    if(sweep<0.01){angle+=sweep;return;}
+    const ea=angle+sweep;
+    const x1o=(cx+oR*Math.cos(angle)).toFixed(2),y1o=(cy+oR*Math.sin(angle)).toFixed(2);
+    const x2o=(cx+oR*Math.cos(ea)).toFixed(2),y2o=(cy+oR*Math.sin(ea)).toFixed(2);
+    const x1i=(cx+iR*Math.cos(ea)).toFixed(2),y1i=(cy+iR*Math.sin(ea)).toFixed(2);
+    const x2i=(cx+iR*Math.cos(angle)).toFixed(2),y2i=(cy+iR*Math.sin(angle)).toFixed(2);
+    const lg=sweep>Math.PI?1:0;
+    paths+=`<path d="M${x1o},${y1o} A${oR},${oR},0,${lg},1,${x2o},${y2o} L${x1i},${y1i} A${iR},${iR},0,${lg},0,${x2i},${y2i} Z" fill="${d.color}"/>`;
+    angle=ea;
+  });
+  // Legend
+  let legend=''; const legendY=H-data.length*14-4;
+  data.slice(0,5).forEach((d,i)=>{
+    const ly=legendY+i*14;
+    const pct=Math.round((d.value/total)*100);
+    legend+=`<rect x="0" y="${ly}" width="7" height="7" rx="2" fill="${d.color}"/>`;
+    legend+=`<text x="11" y="${ly+7}" font-size="9" fill="#888">${d.name.slice(0,14)} ${pct}%</text>`;
+  });
+  return`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
+    ${paths}
+    <text x="${cx}" y="${cy-5}" text-anchor="middle" font-size="9" fill="#aaa">Spent</text>
+    <text x="${cx}" y="${cy+10}" text-anchor="middle" font-size="13" font-weight="500" fill="#1a1a1a">£${fmt(total)}</text>
+    <g transform="translate(0,${legendY})">${legend}</g>
+  </svg>`;
+}
+
+function buildCompTable(curM,prevM){
+  const rows=categories.map(c=>{
+    const cur=spentForCatInMonth(c.id,curM);
+    const prev=spentForCatInMonth(c.id,prevM);
+    if(cur===0&&prev===0)return'';
+    const diff=cur-prev;
+    const sign=diff>0?'↑ ':'↓ ';
+    const cls=diff>0?'delta-up':diff<0?'delta-dn':'delta-eq';
+    return`<tr>
+      <td><span class="cat-pill"><span class="c-dot" style="background:${c.color}"></span>${esc(c.name)}</span></td>
+      <td>£${fmt(cur)}</td>
+      <td>£${fmt(prev)}</td>
+      <td class="${cls}">${diff===0?'—':sign+'£'+fmt(Math.abs(diff))}</td>
+    </tr>`;
+  }).join('');
+  return`<table class="comp-table"><thead><tr><th>Category</th><th>This</th><th>Last</th><th>Δ</th></tr></thead><tbody>${rows||'<tr><td colspan="4" style="text-align:center;color:var(--subtle);padding:1rem;font-size:12px">No data</td></tr>'}</tbody></table>`;
+}
+
+// ══════════════════════════════════════════════════════
+// DASHBOARD RENDER
+// ══════════════════════════════════════════════════════
+let txFilter='month';
+
+function setFilter(f){
+  txFilter=f;
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.toggle('active',b.dataset.f===f));
+  renderTxList();
+}
+
+function renderDashboard(){
+  const now=new Date();
+  const curM=mk(now);
+  const prevM=prevMk(curM);
+  ensureMonth(curM);
+  const rollover=totalRollover(curM);
+
+  // Rollover banner
+  const rb=document.getElementById('rollover-banner');
+  if(rb){if(rollover>0){rb.textContent=`↩ £${fmt(rollover)} rolled over from last month was added to this month's budget.`;rb.classList.add('show')}else{rb.classList.remove('show')}}
+
+  // Stats
+  const budget=totalEffBudget(curM);
+  const spent=totalSpentInMonth(curM);
+  const rem=budget-spent;
+  const prevSpent=totalSpentInMonth(prevM);
+  const diff=spent-prevSpent;
+  const remC=rem<0?'red':rem<budget*.15?'amber':'green';
+  const deltaC=diff>0?'delta-up':diff<0?'delta-dn':'delta-eq';
+  const deltaText=diff===0?'same as last month':`${diff>0?'↑':'↓'} £${fmt(Math.abs(diff))} vs last month`;
+  document.getElementById('dash-stats').innerHTML=`
+    <div class="stat-card"><div class="stat-label">Budget</div><div class="stat-val">£${fmt(budget)}</div>${rollover>0?`<div class="stat-sub">incl. £${fmt(rollover)} rollover</div>`:''}</div>
+    <div class="stat-card"><div class="stat-label">Spent</div><div class="stat-val ${spent>budget?'red':''}">£${fmt(spent)}</div><div class="stat-delta ${deltaC}">${deltaText}</div></div>
+    <div class="stat-card"><div class="stat-label">Remaining</div><div class="stat-val ${remC}">${rem>=0?'£'+fmt(rem):'–£'+fmt(Math.abs(rem))}</div>${rem>0?`<div class="stat-sub">rolls over next month</div>`:''}</div>`;
+
+  // Bar chart
+  document.getElementById('bar-chart').innerHTML=buildBarSVG(getBarData());
+  document.querySelectorAll('.period-btn').forEach(b=>b.classList.toggle('active',b.dataset.p===chartPeriod));
+
+  // Donut
+  document.getElementById('donut-chart').innerHTML=buildDonut(curM);
+
+  // Comparison
+  document.getElementById('comp-table').innerHTML=buildCompTable(curM,prevM);
+
+  // Add form
+  populateCatSelect();
+  const today=new Date().toISOString().slice(0,10);
+  const inDate=document.getElementById('in-date');
+  if(inDate&&!inDate.value)inDate.value=today;
+
+  renderTxList();
+  updateHeaderBalance();
+}
+
+function renderTxList(){
+  const now=new Date();
+  const todayS=now.toISOString().slice(0,10);
+  const weekAgo=new Date(now-7*864e5).toISOString().slice(0,10);
+  const curM=mk(now);
+
+  let txs=transactions.slice();
+  if(txFilter==='today') txs=txs.filter(t=>t.date===todayS);
+  else if(txFilter==='week') txs=txs.filter(t=>t.date>=weekAgo);
+  else if(txFilter==='month') txs=txs.filter(t=>t.month===curM);
+  txs.sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+
+  const el=document.getElementById('tx-list');
+  if(!el)return;
+  if(!txs.length){el.innerHTML='<div class="list-empty">No transactions for this period</div>';return;}
+  el.innerHTML=txs.map(tx=>{
+    const cat=catById(tx.catId)||{name:'Unknown',color:'#ccc'};
+    const sub=tx.itemId?cat.items?.find(i=>i.id===tx.itemId)?.name:'';
+    return`<div class="tx-row">
+      <div class="tx-dot" style="background:${cat.color}"></div>
+      <div class="tx-info">
+        <div class="tx-desc">${esc(tx.desc)||'—'}</div>
+        <div class="tx-meta">${esc(cat.name)}${sub?` · ${esc(sub)}`:''} · ${fmtDate(tx.date)}</div>
+      </div>
+      <div class="tx-amt">–£${fmt(tx.amount)}</div>
+      <button class="tx-del" onclick="delTx(${tx.id})">✕</button>
+    </div>`;
+  }).join('');
+}
+
+function populateCatSelect(){
+  const sel=document.getElementById('in-cat'); if(!sel)return;
+  sel.innerHTML=categories.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
+  updateSubSelect();
+}
+function updateSubSelect(){
+  const catSel=document.getElementById('in-cat');
+  const subSel=document.getElementById('in-sub');
+  if(!catSel||!subSel)return;
+  const cat=catById(parseInt(catSel.value));
+  if(!cat||!cat.items.length){subSel.innerHTML='<option value="">—</option>';return;}
+  subSel.innerHTML='<option value="">— none —</option>'+cat.items.map(i=>`<option value="${i.id}">${esc(i.name)}</option>`).join('');
+}
+
+// ══════════════════════════════════════════════════════
+// TRANSACTION ACTIONS
+// ══════════════════════════════════════════════════════
+function toggleAddForm(){
+  const body=document.getElementById('add-body');
+  const icon=document.getElementById('add-toggle-icon');
+  const open=body.classList.toggle('open');
+  icon.classList.toggle('open',open);
+}
+function addTx(){
+  const desc=document.getElementById('in-desc').value.trim();
+  const amt=parseFloat(document.getElementById('in-amt').value);
+  const date=document.getElementById('in-date').value;
+  const catId=parseInt(document.getElementById('in-cat').value);
+  const itemId=parseInt(document.getElementById('in-sub').value)||null;
+  if(!amt||amt<=0||!date){toast('Please enter a valid amount and date');return;}
+  const month=date.slice(0,7);
+  transactions.push({id:nextTxId++,desc,amount:Math.round(amt*100)/100,date,month,catId,itemId});
+  if(settings.walletBalance>0){settings.walletBalance=Math.max(0,Math.round((settings.walletBalance-amt)*100)/100);}
+  saveAll(); renderDashboard();
+  document.getElementById('in-desc').value='';
+  document.getElementById('in-amt').value='';
+  toast('Transaction added');
+}
+function delTx(id){
+  const tx=transactions.find(t=>t.id===id); if(!tx)return;
+  if(!confirm('Remove this transaction?'))return;
+  transactions=transactions.filter(t=>t.id!==id);
+  saveAll(); renderDashboard();
+}
+
+// ══════════════════════════════════════════════════════
+// BUDGET PAGE
+// ══════════════════════════════════════════════════════
+function updateHeaderBalance(){
+  const el=document.getElementById('header-balance');
+  if(el)el.textContent=fmt(settings.walletBalance);
+}
+function renderBudgetPage(){
+  document.getElementById('wallet-display').textContent=fmt(settings.walletBalance);
+  document.getElementById('wallet-sub').textContent=settings.lastRecurringDate
+    ?`Last topped up ${fmtDate(settings.lastRecurringDate.slice(0,10))}`
+    :'Tap the 💰 chip to add money';
+  renderRecurring();
+  renderCatList();
+  updateHeaderBalance();
+}
+
+// Recurring
+function renderRecurring(){
+  const on=settings.recurringEnabled;
+  document.getElementById('rc-toggle').classList.toggle('on',on);
+  document.getElementById('rc-badge').textContent=on?(settings.recurringFreq==='monthly'?'Monthly':settings.recurringFreq==='weekly'?'Weekly':`Every ${settings.customDays}d`):'Off';
+  document.getElementById('rc-badge').classList.toggle('off',!on);
+  document.getElementById('rc-body').classList.toggle('open',on);
+  const amtEl=document.getElementById('rc-amount'); if(amtEl&&settings.recurringAmount)amtEl.value=settings.recurringAmount;
+  document.querySelectorAll('.freq-btn').forEach(b=>b.classList.toggle('active',b.dataset.fr===settings.recurringFreq));
+  const cw=document.getElementById('rc-custom-wrap');
+  if(cw)cw.style.display=settings.recurringFreq==='custom'?'block':'none';
+  const cdEl=document.getElementById('rc-custom-days'); if(cdEl&&settings.customDays)cdEl.value=settings.customDays;
+  const nl=document.getElementById('rc-next-label');
+  if(nl&&on&&settings.lastRecurringDate){
+    const last=new Date(settings.lastRecurringDate);
+    let next;
+    if(settings.recurringFreq==='monthly'){next=new Date(last.getFullYear(),last.getMonth()+1,1)}
+    else if(settings.recurringFreq==='weekly'){next=new Date(last.getTime()+7*864e5)}
+    else{next=new Date(last.getTime()+settings.customDays*864e5)}
+    nl.textContent=`Next addition: ${next.toLocaleDateString('en-GB',{day:'numeric',month:'long'})}`;
+  }else if(nl){nl.textContent=''}
+}
+function toggleRecurring(){
+  settings.recurringEnabled=!settings.recurringEnabled;
+  saveAll(); renderRecurring();
+}
+function setFreq(f){
+  settings.recurringFreq=f;
+  document.getElementById('rc-custom-wrap').style.display=f==='custom'?'block':'none';
+  saveAll(); renderRecurring();
+}
+function saveRecurring(){
+  const a=document.getElementById('rc-amount');
+  const c=document.getElementById('rc-custom-days');
+  if(a)settings.recurringAmount=Math.max(0,parseInt(a.value)||0);
+  if(c)settings.customDays=Math.max(1,parseInt(c.value)||14);
+  saveAll(); renderRecurring();
+}
+
+// Categories
+function renderCatList(){
+  const el=document.getElementById('cat-list'); if(!el)return;
+  el.innerHTML=categories.map(cat=>{
+    const base=catBaseBudget(cat);
+    const subRows=cat.items.map(item=>`
+      <div class="sub-row">
+        <input class="sub-name-in" value="${esc(item.name)}" onchange="setSubName(${cat.id},${item.id},this.value)" />
+        <input class="sub-budget-in" type="number" min="0" step="1" value="${item.budget}" onchange="setSubBudget(${cat.id},${item.id},this.value)" />
+        <button class="sub-del" onclick="delSub(${cat.id},${item.id})">✕</button>
+      </div>`).join('');
+    return`<div class="cat-section section-gap">
+      <div class="cat-head" onclick="toggleCatBody(${cat.id})">
+        <button class="cat-color-btn" style="background:${cat.color}" onclick="event.stopPropagation();cycleCatColor(${cat.id})"></button>
+        <div class="cat-name-wrap">
+          <input class="cat-name-in" value="${esc(cat.name)}" onchange="setCatName(${cat.id},this.value)" onclick="event.stopPropagation()" />
+        </div>
+        <span class="cat-budget-total">£${base}/mo</span>
+        <button class="cat-del" onclick="event.stopPropagation();delCat(${cat.id})">✕</button>
+        <span class="cat-chevron" id="chev-${cat.id}">▾</span>
+      </div>
+      <div class="cat-body" id="catbody-${cat.id}">
+        ${subRows}
+        <button class="add-sub-btn" onclick="addSub(${cat.id})">+ add sub-item</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+function toggleCatBody(id){
+  const b=document.getElementById('catbody-'+id);
+  const c=document.getElementById('chev-'+id);
+  if(b)b.classList.toggle('open');
+  if(c)c.classList.toggle('open');
+}
+function setCatName(id,v){const c=catById(id);if(c){c.name=v;saveAll();}}
+function setSubName(cid,iid,v){const c=catById(cid);const i=c?.items.find(x=>x.id===iid);if(i){i.name=v;saveAll();}}
+function setSubBudget(cid,iid,v){
+  const c=catById(cid);const i=c?.items.find(x=>x.id===iid);
+  if(i){i.budget=Math.max(0,parseInt(v)||0);saveAll();renderCatList();}
+}
+function delSub(cid,iid){
+  const c=catById(cid);if(!c)return;
+  c.items=c.items.filter(i=>i.id!==iid);
+  saveAll();renderCatList();
+}
+function addSub(cid){
+  const c=catById(cid);if(!c)return;
+  c.items.push({id:nextItemId++,name:'New item',budget:0});
+  saveAll();renderCatList();
+  setTimeout(()=>toggleCatBody(cid)||null,50);
+}
+function addCat(){
+  const col=COLORS[nextCatId%COLORS.length];
+  categories.push({id:nextCatId,name:'New category',color:col,items:[{id:nextItemId++,name:'New item',budget:0}]});
+  nextCatId++;saveAll();renderCatList();
+}
+function delCat(id){
+  if(!confirm('Remove this category and all its sub-items?'))return;
+  categories=categories.filter(c=>c.id!==id);
+  saveAll();renderCatList();
+}
+function cycleCatColor(id){
+  const c=catById(id);if(!c)return;
+  const ci=COLORS.indexOf(c.color);
+  c.color=COLORS[(ci+1)%COLORS.length];
+  saveAll();renderCatList();
+}
+
+// Add money
+function showAddMoney(){document.getElementById('money-modal').classList.add('open')}
+function confirmAddMoney(){
+  const amt=parseFloat(document.getElementById('add-money-amt').value);
+  if(!amt||amt<=0){toast('Enter a valid amount');return;}
+  settings.walletBalance=Math.round((settings.walletBalance+amt)*100)/100;
+  settings.lastRecurringDate=new Date().toISOString();
+  saveAll();updateHeaderBalance();renderBudgetPage();
+  closeModal('money-modal');
+  document.getElementById('add-money-amt').value='';
+  document.getElementById('add-money-note').value='';
+  toast(`+£${fmt(amt)} added to balance`);
+}
+function closeModal(id){document.getElementById(id).classList.remove('open')}
+
+// ══════════════════════════════════════════════════════
+// SETUP MODAL
+// ══════════════════════════════════════════════════════
+let modalStep=0;
+let setupRecur='monthly';
+
+function selectRecur(r){
+  setupRecur=r;
+  document.querySelectorAll('.opt-tile').forEach(t=>t.classList.remove('sel'));
+  document.getElementById('rt-'+r)?.classList.add('sel');
+  document.getElementById('custom-days-wrap').style.display=r==='custom'?'block':'none';
+}
+function updateModalDots(){
+  for(let i=0;i<3;i++){const d=document.getElementById('pd'+i);if(d)d.classList.toggle('on',i<=modalStep);}
+  document.getElementById('modal-back').style.display=modalStep>0?'':'none';
+  document.getElementById('modal-next').textContent=modalStep===2?'Get started →':'Next →';
+}
+function modalNext(){
+  if(modalStep===0){
+    const bal=parseFloat(document.getElementById('setup-balance').value)||0;
+    const mo=parseFloat(document.getElementById('setup-monthly').value)||0;
+    settings.walletBalance=bal;
+    settings.recurringAmount=mo;
+    modalStep=1; updateModalDots();
+    document.querySelectorAll('.step').forEach((s,i)=>s.classList.toggle('active',i===1));
+  }else if(modalStep===1){
+    if(setupRecur==='none'){settings.recurringEnabled=false;}
+    else{settings.recurringEnabled=true;settings.recurringFreq=setupRecur;
+      const cd=parseInt(document.getElementById('setup-custom-days').value)||14;
+      settings.customDays=cd;}
+    modalStep=2; updateModalDots();
+    document.querySelectorAll('.step').forEach((s,i)=>s.classList.toggle('active',i===2));
+    const freq=setupRecur==='none'?'manually':setupRecur==='custom'?`every ${settings.customDays} days`:setupRecur;
+    document.getElementById('setup-summary').innerHTML=
+      `Starting balance: <strong>£${fmt(settings.walletBalance)}</strong><br>`+
+      `Monthly allowance: <strong>£${fmt(settings.recurringAmount)}</strong><br>`+
+      `Recurring: <strong>${setupRecur==='none'?'Manual (you add it yourself)':freq}</strong>`;
+  }else{
+    settings.setupDone=true;
+    if(settings.recurringEnabled)settings.lastRecurringDate=new Date().toISOString();
+    saveAll();
+    document.getElementById('setup-modal').classList.remove('open');
+    ensureMonth(mk(new Date()));
+    renderDashboard();
+    updateHeaderBalance();
+  }
+}
+function modalBack(){
+  if(modalStep>0){
+    modalStep--;updateModalDots();
+    document.querySelectorAll('.step').forEach((s,i)=>s.classList.toggle('active',i===modalStep));
+  }
+}
+
+// ══════════════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════════════
+(function init(){
+  ensureMonth(mk(new Date()));
+  checkRecurring();
+  if(!settings.setupDone){
+    document.getElementById('setup-modal').classList.add('open');
+    updateModalDots();
+  }else{
+    renderDashboard();
+    updateHeaderBalance();
+  }
+  document.querySelectorAll('.period-btn').forEach(b=>b.classList.toggle('active',b.dataset.p===chartPeriod));
+})();
+</script>
+</body>
+</html>
